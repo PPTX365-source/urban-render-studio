@@ -1,0 +1,18 @@
+{
+  "project": "<项目名>",
+  "city": "<城市>",
+  "type": "<工业遗存文创街区 | 历史工业建筑文创园 | 工业遗址公园 | 老旧小区改造 | 口袋公园 | 滨水绿道 | 商业街更新 | 川西林盘/乡村振兴>",
+  "location_kind": "specific | typology",
+  "anchor_source": "<用户上传 / 网络公开照（仅视觉参考）/ 视频 BV 号 / 无>",
+  "video": null,
+  "preferred_timecodes": [],
+  "preserve": ["<主体轮廓>", "<地标>", "<周边关系>"],
+  "function_zones": ["<分区 1：功能>", "<分区 2：功能>"],
+  "scenes": ["秋季午后"],
+  "angles": ["鸟瞰 45°"],
+  "crowd": false,
+  "count": 2,
+  "aspect": "跟随底图",
+  "resolution": "内置 1920 宽 | 即梦 2K",
+  "negative": ["文字招牌", "水印", "过度鲜艳", "过度商业化", "地名串台"]
+}
