@@ -36,7 +36,7 @@ def download(source, out_dir):
 
 
 def scan(video_path, sample_fps=1.0):
-    """第一遍：低分辩率扫描，记录每个采样帧的 (秒， 场景变化分)。"""
+    """第一遍：低分辨率扫描，记录每个采样帧的 (秒, 场景变化分)。"""
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     step = max(1, int(round(fps / sample_fps)))
