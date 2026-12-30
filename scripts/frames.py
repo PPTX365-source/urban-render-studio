@@ -9,8 +9,10 @@
 产物：frames/frame_001_01m54s.png、frames.json（路径/时间码/场景分）、frames_preview.png
 """
 import argparse
+import getpass
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -24,14 +26,36 @@ IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
 
 
 def download(source, out_dir):
+    if not source or "\r" in source or "\n" in source:
+        raise ValueError("请提供单行视频地址或 BV 号。")
     url = source if source.startswith("http") else f"https://www.bilibili.com/video/{source}"
     dst = os.path.join(out_dir, "video.mp4")
     cmd = [
-        sys.executable, "-m", "yt_dlp",
+        sys.executable, "-X", "utf8", "-m", "yt_dlp", "--batch-file", "-",
+        "--no-write-info-json", "--no-embed-info-json", "--no-embed-metadata",
+        "--newline", "--progress-delta", "1", "--progress-template", "pct=%(progress._percent_str)s",
         "-f", "bv*[height<=1080][ext=mp4]+ba/b[height<=1080]/b",
-        "--merge-output-format", "mp4", "-o", dst, url,
+        "--merge-output-format", "mp4", "-o", dst,
     ]
-    subprocess.run(cmd, check=True)
+    # 签名链接只走标准输入。下载器的日志和异常可能包含完整地址，只转发数字进度。
+    hint = "请检查网络、链接有效期和 FFmpeg 安装。"
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, encoding="utf-8", errors="replace") as proc:
+        try:
+            with proc.stdin:
+                proc.stdin.write(url + "\n")
+        except BrokenPipeError:
+            pass  # 下载器提前退出，继续读取错误类型和退出码。
+        for line in proc.stdout:
+            progress = re.fullmatch(r"pct=\s*([0-9]{1,3}(?:\.[0-9]+)?%)", line.strip())
+            if progress:
+                print(f"视频下载 {progress[1]}", file=sys.stderr, flush=True)
+            elif "No module named yt_dlp" in line:
+                hint = "请安装 yt-dlp。"
+            elif "HTTP Error 401" in line or "HTTP Error 403" in line:
+                hint = "请检查访问权限或更新临时链接。"
+        if proc.wait():
+            raise RuntimeError(f"视频下载失败（退出码 {proc.returncode}）。{hint}")
     return dst
 
 
@@ -98,13 +122,17 @@ def register_images(source_dir, out_dir):
 
 def main():
     ap = argparse.ArgumentParser(description="视频截帧 + 场景打分 + 去重 + 预览拼图")
-    ap.add_argument("--source", required=True, help="B 站 BV 号 / URL / 本地视频 / 图片目录")
+    ap.add_argument("--source", required=True, help="B 站 BV 号 / URL / 本地视频 / 图片目录，临时链接用 - 从标准输入读取")
     ap.add_argument("--out", required=True, help="输出目录")
     ap.add_argument("--timecodes", default="", help="指定时间码，逗号分隔，如 01:54,02:10；给了就跳过自动打分")
     ap.add_argument("--max-frames", type=int, default=40)
     ap.add_argument("--scene-thr", type=float, default=0.06, help="场景变化阈值（0~1），越大越严格")
     ap.add_argument("--sample-fps", type=float, default=1.0)
     args = ap.parse_args()
+    if args.source == "-":
+        args.source = getpass.getpass("视频地址（输入不回显）: ") if sys.stdin.isatty() else sys.stdin.readline().strip()
+        if not args.source.startswith(("http://", "https://")):
+            ap.error("请从标准输入提供一行 HTTP 或 HTTPS 视频地址。")
 
     frames_dir = ensure_dir(os.path.join(args.out, "frames"))
     records = []
@@ -112,7 +140,10 @@ def main():
     if os.path.isdir(args.source):
         records = register_images(args.source, frames_dir)
     else:
-        video = args.source if os.path.isfile(args.source) else download(args.source, ensure_dir(args.out))
+        try:
+            video = args.source if os.path.isfile(args.source) else download(args.source, ensure_dir(args.out))
+        except (ValueError, RuntimeError) as exc:
+            ap.error(str(exc))
         if args.timecodes:
             secs = [parse_timecode(t) for t in args.timecodes.split(",") if t.strip()]
             imgs = grab(video, secs)

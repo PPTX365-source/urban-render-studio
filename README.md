@@ -90,6 +90,12 @@ py scripts/compare.py --before 现状.png --after 效果图1.png 效果图2.png 
 py scripts/compare.py --stamp 效果图.png --out 03_效果图
 ```
 
+### 使用临时视频链接
+
+带签名或访问令牌的链接请用 `py scripts/frames.py --source - --out 02_视频截帧`。在终端提示后粘贴链接，或让调用程序通过标准输入传入一行链接。原有的 `--source URL` 仍可用，但直接填写链接可能留在命令历史和进程参数里。
+
+脚本通过标准输入把完整链接传给 yt-dlp，控制台只转发下载百分比，失败时给出退出码和排查提示。视频截帧的 `frames.json` 不保存远程链接。登记来源请用公开页面或 BV 号。若自行配置过 yt-dlp 的日志或文件输出（如 `--print-to-file`），请检查这些额外输出是否包含链接。
+
 ## 目录结构
 
 ```
